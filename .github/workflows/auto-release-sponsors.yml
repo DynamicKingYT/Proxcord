@@ -1,38 +1,43 @@
-name: Auto-Add Sponsors to Releases
+name: Auto-Publish Release
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - 'v*' # Triggers ONLY when you push a tag like v1.2.0 from your PC
 
 jobs:
-  inject-sponsors:
+  publish-release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - name: Checkout Code
+        uses: actions/checkout@v3
 
-      - name: Generate Sponsor List
+      - name: Extract latest Changelog entry
+        id: extract
+        uses: ffurrer2/extract-release-notes@v1
+
+      - name: Fetch Sponsors
         uses: JasonEtco/readme-sponsors-action@v1
         with:
-          file: 'sponsors-list.md' # This creates a temporary file with your sponsors
+          file: 'sponsors-list.md'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Append to Release Notes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Combine Changelog and Sponsors
         run: |
-          # 1. Fetch whatever you typed for your basic update notes
-          gh release view ${{ github.ref_name }} --json body -q .body > current.md
+          # 1. Start with the extracted changelog notes
+          cat "${{ steps.extract.outputs.release_notes }}" > final_notes.md
           
           # 2. Add the VIP section header
-          echo "" >> new_release.md
-          echo "---" >> new_release.md
-          echo "### 👑 Enterprise Sponsors ($25+ Tier)" >> new_release.md
-          echo "Massive thanks to the servers making this project possible:" >> new_release.md
+          echo "" >> final_notes.md
+          echo "---" >> final_notes.md
+          echo "### 👑 Enterprise Sponsors ($25+ Tier)" >> final_notes.md
           
-          # 3. Combine your notes with the auto-generated sponsor list
-          cat current.md >> final_notes.md
-          cat new_release.md >> final_notes.md
+          # 3. Append the live sponsors list
           cat sponsors-list.md >> final_notes.md
-          
-          # 4. Magically update the live release
-          gh release edit ${{ github.ref_name }} --notes-file final_notes.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          body_path: final_notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
