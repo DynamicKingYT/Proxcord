@@ -1,0 +1,43 @@
+name: Auto-Publish Release
+on:
+  push:
+    tags:
+      - 'v*' # Triggers ONLY when you push a tag like v1.2.0 from your PC
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Extract latest Changelog entry
+        id: extract
+        uses: ffurrer2/extract-release-notes@v1
+
+      - name: Fetch Sponsors
+        uses: JasonEtco/readme-sponsors-action@v1
+        with:
+          file: 'sponsors-list.md'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Combine Changelog and Sponsors
+        run: |
+          # 1. Start with the extracted changelog notes
+          cat "${{ steps.extract.outputs.release_notes }}" > final_notes.md
+          
+          # 2. Add the VIP section header
+          echo "" >> final_notes.md
+          echo "---" >> final_notes.md
+          echo "### 👑 Enterprise Sponsors ($25+ Tier)" >> final_notes.md
+          
+          # 3. Append the live sponsors list
+          cat sponsors-list.md >> final_notes.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          body_path: final_notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,17 @@
+name: Update Sponsors README
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *' # Runs automatically once every day
+  sponsorship:
+    types: [created, cancelled, edited] # Runs immediately when someone buys or cancels a tier
+
+jobs:
+  update-sponsors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Update Sponsors
+        uses: JasonEtco/readme-sponsors-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
