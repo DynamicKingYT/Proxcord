@@ -1,0 +1,38 @@
+name: Auto-Add Sponsors to Releases
+on:
+  release:
+    types: [published]
+
+jobs:
+  inject-sponsors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Generate Sponsor List
+        uses: JasonEtco/readme-sponsors-action@v1
+        with:
+          file: 'sponsors-list.md' # This creates a temporary file with your sponsors
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Append to Release Notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 1. Fetch whatever you typed for your basic update notes
+          gh release view ${{ github.ref_name }} --json body -q .body > current.md
+          
+          # 2. Add the VIP section header
+          echo "" >> new_release.md
+          echo "---" >> new_release.md
+          echo "### 👑 Enterprise Sponsors ($25+ Tier)" >> new_release.md
+          echo "Massive thanks to the servers making this project possible:" >> new_release.md
+          
+          # 3. Combine your notes with the auto-generated sponsor list
+          cat current.md >> final_notes.md
+          cat new_release.md >> final_notes.md
+          cat sponsors-list.md >> final_notes.md
+          
+          # 4. Magically update the live release
+          gh release edit ${{ github.ref_name }} --notes-file final_notes.md
